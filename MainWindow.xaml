@@ -1,0 +1,458 @@
+<Window x:Class="HDRDeck.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="HDRDeck" Icon="pack://application:,,,/Assets/HDRDeck.ico" Height="840" Width="1320"
+        Background="#12141A" Foreground="#E6EAF2"
+        Loaded="Window_Loaded">
+    <Window.Resources>
+        <SolidColorBrush x:Key="PanelBg" Color="#1A1E27"/>
+        <SolidColorBrush x:Key="ControlBg" Color="#232936"/>
+        <SolidColorBrush x:Key="BorderBrushDark" Color="#323A4B"/>
+        <Style x:Key="DarkComboBox" TargetType="ComboBox">
+            <Setter Property="Background" Value="#232936"/>
+            <Setter Property="Foreground" Value="#E6EAF2"/>
+            <Setter Property="BorderBrush" Value="#3A4357"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="6,3"/>
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="ToggleButton"
+                                          Focusable="False"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          ClickMode="Press">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="#232936" BorderBrush="#3A4357" BorderThickness="1" CornerRadius="3">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="22"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Path Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      Data="M 0 0 L 4 4 L 8 0 Z" Fill="#9AA6BD"/>
+                                            </Grid>
+                                        </Border>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                              Margin="8,3,26,3" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                            <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                                <Border x:Name="DropDownBorder" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="260"
+                                        Background="#1C212C" BorderBrush="#475569" BorderThickness="1" CornerRadius="4" Padding="2">
+                                    <ScrollViewer SnapsToDevicePixels="True">
+                                        <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ComboBox" BasedOn="{StaticResource DarkComboBox}"/>
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Background" Value="#1C212C"/>
+            <Setter Property="Foreground" Value="#E6EAF2"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Style.Triggers>
+                <Trigger Property="IsHighlighted" Value="True">
+                    <Setter Property="Background" Value="#2D3A52"/>
+                    <Setter Property="Foreground" Value="#FFFFFF"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="#151922"/>
+                    <Setter Property="Foreground" Value="#556075"/>
+                    <Setter Property="Opacity" Value="0.65"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="#262D3B"/>
+            <Setter Property="Foreground" Value="#E6EAF2"/>
+            <Setter Property="BorderBrush" Value="#3D475C"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="100"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Input MKV:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+                <TextBox x:Name="TxtInput" Grid.Row="0" Grid.Column="1" Background="{StaticResource ControlBg}" Foreground="#E6EAF2" BorderBrush="{StaticResource BorderBrushDark}" Padding="6,4" Margin="0,0,8,6" TextChanged="InputPath_TextChanged"/>
+                <Button Grid.Row="0" Grid.Column="2" Content="Browse..." Padding="10,4" Margin="0,0,6,6" Click="BrowseInput_Click"/>
+                <Button Grid.Row="0" Grid.Column="3" Content="Inspect" Padding="10,4" Margin="0,0,0,6" Click="Inspect_Click"/>
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Output MKV:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+                <TextBox x:Name="TxtOutput" Grid.Row="1" Grid.Column="1" Background="{StaticResource ControlBg}" Foreground="#E6EAF2" BorderBrush="{StaticResource BorderBrushDark}" Padding="6,4" Margin="0,0,8,6" TextChanged="AnyControl_Changed"/>
+                <Button Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Content="Save As..." Padding="10,4" Margin="0,0,0,6" Click="BrowseOutput_Click"/>
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Filename Suffix:" VerticalAlignment="Center" Margin="0,0,8,6"/>
+                <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,0,0,6">
+                    <TextBox x:Name="TxtOutputSuffix" Width="260" Background="{StaticResource ControlBg}" Foreground="#E6EAF2" BorderBrush="{StaticResource BorderBrushDark}" Padding="6,4" Margin="0,0,10,0" TextChanged="OutputSuffix_TextChanged" ToolTip="Text appended to the end of the output filename before .mkv (leave empty to keep the original name)"/>
+                    <TextBlock Text="Appended before .mkv (leave blank for none, e.g. .hdr-dv or _encoded)" Foreground="#7F8BA3" VerticalAlignment="Center" FontSize="12"/>
+                </StackPanel>
+
+                <TextBlock x:Name="TxtMetaSummary" Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="4" Foreground="#9AA6BD" Text="Metadata: Not inspected yet"/>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="155"/>
+            </Grid.RowDefinitions>
+
+            <TabControl x:Name="MainTabs" Grid.Row="0" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderBrushDark}" SelectionChanged="MainTabs_SelectionChanged">
+                <TabItem Header="Video &amp; HDR">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12">
+                        <StackPanel>
+                            <WrapPanel Margin="0,0,0,10">
+                                <StackPanel Margin="0,0,16,8">
+                                    <TextBlock Text="Encoder" Foreground="#9AA6BD" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="CmbEncoder" Width="220" SelectionChanged="Encoder_Changed">
+                                        <ComboBoxItem Content="Copy" IsSelected="True"/>
+                                        <ComboBoxItem Content="H.265 10-bit (Intel QSV)"/>
+                                        <ComboBoxItem Content="H.265 10-bit (NVENC)"/>
+                                        <ComboBoxItem Content="H.265 10-bit (x265)"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,8">
+                                    <TextBlock Text="Decoder" Foreground="#9AA6BD" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="CmbDecoder" Width="180" SelectionChanged="Decoder_Changed">
+                                        <ComboBoxItem Content="Auto (Default)" IsSelected="True"/>
+                                        <ComboBoxItem Content="CPU (Software)"/>
+                                        <ComboBoxItem Content="Intel QSV"/>
+                                        <ComboBoxItem Content="NVIDIA CUDA"/>
+                                        <ComboBoxItem Content="D3D11VA"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,8">
+                                    <TextBlock Text="Dolby Vision Action" Foreground="#9AA6BD" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="CmbDvAction" Width="210" SelectionChanged="AnyControl_Changed">
+                                        <ComboBoxItem Content="Extract &amp; Inject (dovi_tool)" IsSelected="True"/>
+                                        <ComboBoxItem Content="Convert P7 -&gt; P8.1 &amp; Inject"/>
+                                        <ComboBoxItem Content="Skip RPU"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,8">
+                                    <TextBlock Text="HDR10+ Action" Foreground="#9AA6BD" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="CmbHdr10PlusAction" Width="220" SelectionChanged="AnyControl_Changed">
+                                        <ComboBoxItem Content="Extract &amp; Inject (hdr10plus_tool)" IsSelected="True"/>
+                                        <ComboBoxItem Content="Skip HDR10+"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,8">
+                                    <TextBlock Text="Scale" Foreground="#9AA6BD" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="CmbScale" Width="160" SelectionChanged="AnyControl_Changed">
+                                        <ComboBoxItem Content="Same as source" IsSelected="True"/>
+                                        <ComboBoxItem Content="3840x2160"/>
+                                        <ComboBoxItem Content="1920x1080"/>
+                                        <ComboBoxItem Content="1280x720"/>
+                                    </ComboBox>
+                                </StackPanel>
+                            </WrapPanel>
+
+                            <WrapPanel Margin="0,0,0,10">
+                                <StackPanel Margin="0,0,16,8">
+                                    <TextBlock Text="Bitrate (kbps)" Foreground="#9AA6BD" Margin="0,0,0,4"/>
+                                    <TextBox x:Name="TxtVideoBitrate" Text="25000" Width="110" Background="{StaticResource ControlBg}" Foreground="#E6EAF2" BorderBrush="{StaticResource BorderBrushDark}" Padding="6,4" TextChanged="AnyControl_Changed"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,8">
+                                    <TextBlock Foreground="#9AA6BD" Margin="0,0,0,4">
+                                        <Run Text="Preset: "/><Run x:Name="TxtPresetLabel" Text="Quality"/>
+                                    </TextBlock>
+                                    <Slider x:Name="SldPreset" Minimum="0" Maximum="2" Value="2" TickFrequency="1" IsSnapToTickEnabled="True" Width="160" ValueChanged="PresetSlider_Changed"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,8">
+                                    <TextBlock Text="Tune" Foreground="#9AA6BD" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="CmbTune" Width="120" SelectionChanged="AnyControl_Changed">
+                                        <ComboBoxItem Content="None" IsSelected="True"/>
+                                        <ComboBoxItem Content="Grain"/>
+                                        <ComboBoxItem Content="Animation"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,8">
+                                    <TextBlock Text="Profile" Foreground="#9AA6BD" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="CmbProfile" Width="120" SelectionChanged="AnyControl_Changed">
+                                        <ComboBoxItem Content="Auto" IsSelected="True"/>
+                                        <ComboBoxItem Content="main10"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,8">
+                                    <TextBlock Text="Level" Foreground="#9AA6BD" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="CmbLevel" Width="120" SelectionChanged="AnyControl_Changed">
+                                        <ComboBoxItem Content="Auto" IsSelected="True"/>
+                                        <ComboBoxItem Content="5.1"/>
+                                        <ComboBoxItem Content="5.2"/>
+                                    </ComboBox>
+                                </StackPanel>
+                            </WrapPanel>
+
+                            <WrapPanel Margin="0,0,0,10">
+                                <CheckBox x:Name="ChkCopySubs" Content="Copy Subtitles" IsChecked="True" Foreground="#E6EAF2" Margin="0,0,16,6" Checked="AnyControl_Changed" Unchecked="AnyControl_Changed"/>
+                                <CheckBox x:Name="ChkCopyChapters" Content="Copy Chapters" IsChecked="True" Foreground="#E6EAF2" Margin="0,0,16,6" Checked="AnyControl_Changed" Unchecked="AnyControl_Changed"/>
+                            </WrapPanel>
+
+                            <TextBlock Text="Advanced Encoder Options" Foreground="#9AA6BD" Margin="0,0,0,4"/>
+                            <TextBox x:Name="TxtAdvancedOptions" Background="{StaticResource ControlBg}" Foreground="#E6EAF2" BorderBrush="{StaticResource BorderBrushDark}" Padding="6,4" TextChanged="AnyControl_Changed"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Header="Audio">
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="BtnTracksMenu" Grid.Column="0" Content="Tracks ▾" Padding="10,5" Margin="0,0,8,0" Click="TracksMenu_Click">
+                                <Button.ContextMenu>
+                                    <ContextMenu x:Name="AudioTracksContextMenu">
+                                        <MenuItem Header="Add All Scanned Tracks" Click="AddAllAudioTracks_Click"/>
+                                        <MenuItem Header="Add First Track Only" Click="AddFirstAudioTrack_Click"/>
+                                        <MenuItem Header="Add Track Row" Click="AddAudioTrackRow_Click"/>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                            <Button x:Name="BtnSelectionBehavior" Grid.Column="1" Content="Selection Behavior..." Padding="10,5" Margin="0,0,8,0" Click="SelectionBehavior_Click"/>
+                            <Button x:Name="BtnReloadAudio" Grid.Column="2" Content="Scan / Reload Tracks" Padding="10,5" Click="ReloadAudioTracks_Click"/>
+                            <Button x:Name="BtnClearAudio" Grid.Column="4" Content="Clear" Padding="10,5" Click="ClearAudioTracks_Click"/>
+                        </Grid>
+
+                        <Border Grid.Row="1" Background="#171C26" BorderBrush="#2C3548" BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,0,8">
+                            <TextBlock x:Name="TxtDetectedStreamsBanner" Foreground="#7DD3FC" TextWrapping="Wrap" Text="Detected Source Audio Tracks: None scanned yet"/>
+                        </Border>
+
+                        <Border Grid.Row="2" Background="#141820" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="1" CornerRadius="4,4,0,0" Padding="8,6">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="26"/>
+                                    <ColumnDefinition Width="290"/>
+                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="165"/>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="95"/>
+                                    <ColumnDefinition Width="68"/>
+                                    <ColumnDefinition Width="68"/>
+                                    <ColumnDefinition Width="36"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="1" Text="Track (Source Audio)" Foreground="#9AA6BD" FontWeight="SemiBold"/>
+                                <TextBlock Grid.Column="2" Text="Codec / Passthrough" Foreground="#9AA6BD" FontWeight="SemiBold"/>
+                                <TextBlock Grid.Column="3" Text="Quality / Bitrate" Foreground="#9AA6BD" FontWeight="SemiBold"/>
+                                <TextBlock Grid.Column="4" Text="Mixdown" Foreground="#9AA6BD" FontWeight="SemiBold"/>
+                                <TextBlock Grid.Column="5" Text="Samplerate" Foreground="#9AA6BD" FontWeight="SemiBold"/>
+                                <TextBlock Grid.Column="6" Text="Gain (dB)" Foreground="#9AA6BD" FontWeight="SemiBold"/>
+                                <TextBlock Grid.Column="7" Text="DRC" Foreground="#9AA6BD" FontWeight="SemiBold"/>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Row="3" Background="#12161E" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="1,0,1,1" CornerRadius="0,0,4,4">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl x:Name="AudioTracksList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="#232A38" BorderThickness="0,0,0,1" Padding="8,7"
+                                                    Background="#12161E"
+                                                    AllowDrop="True"
+                                                    Tag="{Binding}"
+                                                    PreviewMouseLeftButtonDown="AudioRow_PreviewMouseLeftButtonDown"
+                                                    MouseMove="AudioRow_MouseMove"
+                                                    Drop="AudioRow_Drop">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="26"/>
+                                                        <ColumnDefinition Width="290"/>
+                                                        <ColumnDefinition Width="150"/>
+                                                        <ColumnDefinition Width="165"/>
+                                                        <ColumnDefinition Width="130"/>
+                                                        <ColumnDefinition Width="95"/>
+                                                        <ColumnDefinition Width="68"/>
+                                                        <ColumnDefinition Width="68"/>
+                                                        <ColumnDefinition Width="36"/>
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <TextBlock Grid.Column="0" Text="≡" Foreground="#8C99B0" VerticalAlignment="Center" FontSize="15" Cursor="SizeAll" ToolTip="Drag to reorder"/>
+
+                                                    <ComboBox Grid.Column="1" Margin="0,0,6,0"
+                                                              ItemsSource="{Binding DataContext.SourceAudioOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                              DisplayMemberPath="Display"
+                                                              SelectedValuePath="Index"
+                                                              SelectedValue="{Binding SourceIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                              SelectionChanged="AudioRow_Changed">
+                                                        <ComboBox.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <TextBlock Text="{Binding Display}" Foreground="#E6EAF2"/>
+                                                            </DataTemplate>
+                                                        </ComboBox.ItemTemplate>
+                                                    </ComboBox>
+
+                                                    <ComboBox Grid.Column="2" Margin="0,0,6,0"
+                                                              ItemsSource="{Binding DataContext.AudioCodecOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                              SelectedItem="{Binding Codec, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                              SelectionChanged="AudioRow_Changed"/>
+
+                                                    <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="0,0,6,0" IsEnabled="{Binding IsTranscode}">
+                                                        <ComboBox Width="76" Margin="0,0,4,0"
+                                                                  ItemsSource="{Binding DataContext.AudioQualityModes, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                  SelectedItem="{Binding QualityMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                  SelectionChanged="AudioRow_Changed"/>
+                                                        <ComboBox Width="76"
+                                                                  ItemsSource="{Binding DataContext.AudioBitrateOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                  SelectedItem="{Binding BitrateKbps, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                  SelectionChanged="AudioRow_Changed"/>
+                                                    </StackPanel>
+
+                                                    <ComboBox Grid.Column="4" Margin="0,0,6,0" IsEnabled="{Binding IsTranscode}"
+                                                              ItemsSource="{Binding DataContext.AudioMixdownOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                              SelectedItem="{Binding Mixdown, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                              SelectionChanged="AudioRow_Changed"/>
+
+                                                    <ComboBox Grid.Column="5" Margin="0,0,6,0" IsEnabled="{Binding IsTranscode}"
+                                                              ItemsSource="{Binding DataContext.AudioSampleRateOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                              SelectedItem="{Binding SampleRate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                              SelectionChanged="AudioRow_Changed"/>
+
+                                                    <TextBox Grid.Column="6" Margin="0,0,6,0" Background="{StaticResource ControlBg}" Foreground="#E6EAF2" BorderBrush="{StaticResource BorderBrushDark}" Padding="4,3"
+                                                             Text="{Binding GainDb, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" TextChanged="AudioRowText_Changed"/>
+
+                                                    <TextBox Grid.Column="7" Margin="0,0,6,0" Background="{StaticResource ControlBg}" Foreground="#E6EAF2" BorderBrush="{StaticResource BorderBrushDark}" Padding="4,3"
+                                                             Text="{Binding Drc, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" TextChanged="AudioRowText_Changed"/>
+
+                                                    <Button Grid.Column="8" Content="✕" Width="28" Height="26" Click="RemoveAudioTrack_Click" Tag="{Binding}"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+
+                        <TextBlock x:Name="TxtAudioRuleSummary" Grid.Row="4" Foreground="#9AA6BD" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    </Grid>
+                </TabItem>
+
+                <TabItem Header="Watch Folder">
+                    <StackPanel Margin="14">
+                        <CheckBox x:Name="ChkWatchFolder" Content="Enable recursive watch folder (source -&gt; output, 30s wait, one at a time in order added, delete source only on success)" Foreground="#E6EAF2" Margin="0,0,0,10" Checked="WatchFolder_Changed" Unchecked="WatchFolder_Changed"/>
+                        <TextBlock x:Name="TxtWatchPaths" Foreground="#9AA6BD" Margin="0,0,0,12"/>
+                        <WrapPanel>
+                            <Button Content="Scan Now" Padding="12,6" Margin="0,0,8,0" Click="ScanWatchNow_Click"/>
+                            <Button Content="Open Source Folder" Padding="12,6" Margin="0,0,8,0" Click="OpenSourceFolder_Click"/>
+                            <Button Content="Open Output Folder" Padding="12,6" Click="OpenOutputFolder_Click"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </TabItem>
+
+                <TabItem Header="Command Preview">
+                    <TextBox x:Name="TxtCommandPreview" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#111318" Foreground="#9AE6B4" FontFamily="Consolas" Padding="12"/>
+                </TabItem>
+
+                <TabItem Header="FFmpeg Log">
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <CheckBox x:Name="ChkFfmpegAutoScroll" Grid.Column="0" Content="Auto-scroll" IsChecked="True" Foreground="#E6EAF2" VerticalAlignment="Center"/>
+                            <Button x:Name="BtnCopyFfmpegLog" Grid.Column="2" Content="Copy" Padding="10,4" Margin="0,0,8,0" Click="CopyFfmpegLog_Click"/>
+                            <Button x:Name="BtnClearFfmpegLog" Grid.Column="3" Content="Clear" Padding="10,4" Click="ClearFfmpegLog_Click"/>
+                        </Grid>
+                        <TextBox x:Name="TxtFfmpegLog" Grid.Row="1" IsReadOnly="True" TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                 Background="#0D1016" Foreground="#CBD5E1" BorderBrush="{StaticResource BorderBrushDark}"
+                                 FontFamily="Consolas" FontSize="12" Padding="10"/>
+                    </Grid>
+                </TabItem>
+            </TabControl>
+
+            <Border Grid.Row="1" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="1" CornerRadius="6" Margin="0,10,0,0" Padding="8">
+                <TextBox x:Name="TxtLog" IsReadOnly="True" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap" Background="#111318" Foreground="#E6EAF2" FontFamily="Consolas" Padding="8"/>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                <Grid Margin="0,0,0,5">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="72"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="54"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Transcode:" Foreground="#7DD3FC" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"/>
+                    <ProgressBar x:Name="PrgTranscode" Grid.Column="1" Height="15" Minimum="0" Maximum="100"
+                                 Background="#1A1E27" Foreground="#38BDF8" BorderBrush="{StaticResource BorderBrushDark}"/>
+                    <TextBlock x:Name="TxtTranscodePercent" Grid.Column="2" Text="0.0%" Foreground="#E6EAF2"
+                               VerticalAlignment="Center" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="12" FontWeight="SemiBold"/>
+                </Grid>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="72"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="54"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Overall:" Foreground="#9AA6BD" VerticalAlignment="Center" FontSize="12"/>
+                    <ProgressBar x:Name="PrgOverall" Grid.Column="1" Height="12" Minimum="0" Maximum="100"
+                                 Background="#1A1E27" BorderBrush="{StaticResource BorderBrushDark}"/>
+                    <TextBlock x:Name="TxtOverallPercent" Grid.Column="2" Text="0%" Foreground="#9AA6BD"
+                               VerticalAlignment="Center" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="11"/>
+                </Grid>
+                <TextBlock x:Name="TxtStatus" Foreground="#9AA6BD" Margin="0,4,0,0" Text="Ready"/>
+            </StackPanel>
+            <Button x:Name="BtnStart" Grid.Column="1" Content="Start" Padding="16,6" Margin="0,0,8,0" VerticalAlignment="Center" Click="Start_Click"/>
+            <Button x:Name="BtnCancel" Grid.Column="2" Content="Cancel" Padding="12,6" IsEnabled="False" VerticalAlignment="Center" Click="Cancel_Click"/>
+        </Grid>
+    </Grid>
+</Window>
