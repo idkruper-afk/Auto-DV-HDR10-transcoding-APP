@@ -33,6 +33,7 @@ public partial class MainWindow : Window
         bool HasDolbyVision,
         bool HasHdr10Plus,
         bool IsHdr10,
+        bool IsHlg,
         string FrameRate,
         double DurationSeconds,
         string? MasterDisplayX265,
@@ -96,7 +97,7 @@ public partial class MainWindow : Window
     private Point _audioDragStartPoint;
     private AudioTrackConfig? _draggedAudioTrack;
     private List<AudioStreamInfo> _inspectedAudioStreams = [];
-    private VideoMetadataInfo _inspectedVideoMeta = new(false, false, false, "24000/1001", 0, null, null);
+    private VideoMetadataInfo _inspectedVideoMeta = new(false, false, false, false, "24000/1001", 0, null, null);
     private FileSystemWatcher? _watcher;
     private DispatcherTimer? _watchTimer;
     private DispatcherTimer? _ffmpegLogFlushTimer;
@@ -1127,7 +1128,7 @@ public partial class MainWindow : Window
     private async Task<VideoMetadataInfo> ProbeVideoMetadataAsync(string inputPath, CancellationToken ct = default)
     {
         var ffprobeExe = ResolveToolPath("ffprobe.exe");
-        if (!File.Exists(ffprobeExe)) return new VideoMetadataInfo(false, false, false, "24000/1001", 0, null, null);
+        if (!File.Exists(ffprobeExe)) return new VideoMetadataInfo(false, false, false, false, "24000/1001", 0, null, null);
 
         var psi = new ProcessStartInfo(
             ffprobeExe,
@@ -1136,16 +1137,17 @@ public partial class MainWindow : Window
             RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true
         };
         using var proc = Process.Start(psi);
-        if (proc == null) return new VideoMetadataInfo(false, false, false, "24000/1001", 0, null, null);
+        if (proc == null) return new VideoMetadataInfo(false, false, false, false, "24000/1001", 0, null, null);
         var json = await proc.StandardOutput.ReadToEndAsync(ct);
         await proc.WaitForExitAsync(ct);
-        if (proc.ExitCode != 0 || string.IsNullOrWhiteSpace(json)) return new VideoMetadataInfo(false, false, false, "24000/1001", 0, null, null);
+        if (proc.ExitCode != 0 || string.IsNullOrWhiteSpace(json)) return new VideoMetadataInfo(false, false, false, false, "24000/1001", 0, null, null);
 
         bool hasDv = json.Contains("DOVI configuration record", StringComparison.OrdinalIgnoreCase) ||
                      json.Contains("dovi_configuration_record", StringComparison.OrdinalIgnoreCase);
         bool hasHdr10Plus = json.Contains("SMPTE2094-40", StringComparison.OrdinalIgnoreCase) ||
                             json.Contains("hdr_dynamic_metadata_plus", StringComparison.OrdinalIgnoreCase);
         bool isHdr10 = json.Contains("smpte2084", StringComparison.OrdinalIgnoreCase);
+        bool isHlg = json.Contains("arib-std-b67", StringComparison.OrdinalIgnoreCase);
 
         string fps = "24000/1001";
         double duration = 0;
@@ -1200,7 +1202,7 @@ public partial class MainWindow : Window
         }
         catch { }
 
-        return new VideoMetadataInfo(hasDv, hasHdr10Plus, isHdr10, fps, duration, masterDisplay, maxCll);
+        return new VideoMetadataInfo(hasDv, hasHdr10Plus, isHdr10, isHlg, fps, duration, masterDisplay, maxCll);
     }
 
     private async Task InspectInputAsync(string inputPath)
@@ -1214,6 +1216,7 @@ public partial class MainWindow : Window
         if (_inspectedVideoMeta.HasDolbyVision) hdrTags.Add("Dolby Vision");
         if (_inspectedVideoMeta.HasHdr10Plus) hdrTags.Add("HDR10+");
         if (_inspectedVideoMeta.IsHdr10) hdrTags.Add("HDR10");
+        if (_inspectedVideoMeta.IsHlg) hdrTags.Add("HLG");
         var hdrLabel = hdrTags.Count > 0 ? string.Join(" + ", hdrTags) : "SDR";
 
         var audioSummary = _inspectedAudioStreams.Count == 0
@@ -1267,18 +1270,25 @@ public partial class MainWindow : Window
         _ => "extract"
     };
 
-    private string BuildVideoFilterChain(string decoder, string encoder)
+    private string BuildVideoFilterChain(string decoder, string encoder, bool convertHlgToHdr10)
     {
         var filters = new List<string>();
         bool crossGpuQsvDecode = decoder == "qsv" && encoder != "hevc_qsv";
         bool crossGpuCudaDecode = decoder == "cuda" && encoder != "hevc_nvenc";
+        bool needsCpuFrames = crossGpuQsvDecode || crossGpuCudaDecode ||
+                              (convertHlgToHdr10 && (decoder == "qsv" || decoder == "cuda"));
 
-        if (crossGpuQsvDecode || crossGpuCudaDecode)
+        if (needsCpuFrames)
         {
-            // Explicitly download hardware-decoded frames from GPU #1 into system RAM
-            // so GPU #2 (or CPU encoder) can ingest 10-bit p010le / 8-bit nv12 cleanly.
+            // Download hardware-decoded frames into system RAM for CPU filters (zscale) or cross-GPU encoding.
             filters.Add("hwdownload");
-            filters.Add("format=nv12|p010le");
+            filters.Add(convertHlgToHdr10 ? "format=p010le" : "format=nv12|p010le");
+        }
+
+        if (convertHlgToHdr10)
+        {
+            // Convert HLG (arib-std-b67) to HDR10 PQ (smpte2084) at 1000-nit BT.2100 reference peak luminance.
+            filters.Add("zscale=tin=arib-std-b67:t=smpte2084:pin=bt2020:p=bt2020:min=bt2020nc:m=bt2020nc:npl=1000:r=tv");
         }
 
         var scaleText = (CmbScale.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "";
@@ -1288,9 +1298,9 @@ public partial class MainWindow : Window
             if (parts.Length == 2)
             {
                 string w = parts[0], h = parts[1];
-                if (decoder == "cuda" && encoder == "hevc_nvenc")
+                if (!convertHlgToHdr10 && decoder == "cuda" && encoder == "hevc_nvenc")
                     filters.Add($"scale_cuda={w}:{h}");
-                else if (decoder == "qsv" && encoder == "hevc_qsv")
+                else if (!convertHlgToHdr10 && decoder == "qsv" && encoder == "hevc_qsv")
                     filters.Add($"scale_qsv=w={w}:h={h}");
                 else
                     filters.Add($"scale={w}:{h}:flags=lanczos");
@@ -1337,22 +1347,24 @@ public partial class MainWindow : Window
         var profile = (CmbProfile.SelectedItem as ComboBoxItem)?.Content?.ToString();
         var level = (CmbLevel.SelectedItem as ComboBoxItem)?.Content?.ToString();
         var tune = (CmbTune.SelectedItem as ComboBoxItem)?.Content?.ToString();
-        var vf = BuildVideoFilterChain(decoder, encoder);
+        bool convertHlgToHdr10 = meta.IsHlg && ChkConvertHlgToHdr10?.IsChecked == true;
+        var vf = BuildVideoFilterChain(decoder, encoder, convertHlgToHdr10);
         var advanced = TxtAdvancedOptions.Text.Trim();
-        bool isHdr = meta.IsHdr10 || meta.HasDolbyVision || meta.HasHdr10Plus;
+        bool outputIsHdr10 = meta.IsHdr10 || meta.HasDolbyVision || meta.HasHdr10Plus || convertHlgToHdr10;
+        bool outputIsHlg = meta.IsHlg && !convertHlgToHdr10;
 
         var sb = new StringBuilder();
         if (encoder == "hevc_qsv")
         {
             var preset = ((int)SldPreset.Value) switch { 0 => "veryfast", 1 => "medium", _ => "slow" };
             sb.Append($"-c:v hevc_qsv -preset {preset} -b:v {br}k");
-            if (decoder != "qsv") sb.Append(" -pix_fmt p010le");
+            if (decoder != "qsv" || convertHlgToHdr10) sb.Append(" -pix_fmt p010le");
         }
         else if (encoder == "hevc_nvenc")
         {
             var preset = ((int)SldPreset.Value) switch { 0 => "p3", 1 => "p5", _ => "p7" };
             sb.Append($"-c:v hevc_nvenc -preset {preset} -b:v {br}k -rc vbr -spatial-aq 1");
-            if (decoder != "cuda") sb.Append(" -pix_fmt p010le");
+            if (decoder != "cuda" || convertHlgToHdr10) sb.Append(" -pix_fmt p010le");
         }
         else
         {
@@ -1360,7 +1372,7 @@ public partial class MainWindow : Window
             sb.Append($"-c:v libx265 -pix_fmt yuv420p10le -preset {preset} -b:v {br}k");
             if (tune is "Grain" or "Animation") sb.Append($" -tune {tune.ToLowerInvariant()}");
 
-            if (isHdr)
+            if (outputIsHdr10)
             {
                 var x265Params = new List<string>
                 {
@@ -1370,17 +1382,28 @@ public partial class MainWindow : Window
                     "transfer=smpte2084",
                     "colormatrix=bt2020nc"
                 };
-                if (!string.IsNullOrWhiteSpace(meta.MasterDisplayX265))
-                    x265Params.Add($"master-display={meta.MasterDisplayX265}");
-                if (!string.IsNullOrWhiteSpace(meta.MaxCllX265))
-                    x265Params.Add($"max-cll={meta.MaxCllX265}");
+                var masterDisplay = !string.IsNullOrWhiteSpace(meta.MasterDisplayX265)
+                    ? meta.MasterDisplayX265
+                    : (convertHlgToHdr10 ? "G(8500,39850)B(6550,2300)R(35400,14600)WP(15635,16450)L(10000000,1)" : null);
+                var maxCll = !string.IsNullOrWhiteSpace(meta.MaxCllX265)
+                    ? meta.MaxCllX265
+                    : (convertHlgToHdr10 ? "1000,400" : null);
+                if (!string.IsNullOrWhiteSpace(masterDisplay))
+                    x265Params.Add($"master-display={masterDisplay}");
+                if (!string.IsNullOrWhiteSpace(maxCll))
+                    x265Params.Add($"max-cll={maxCll}");
                 sb.Append($" -x265-params \"{string.Join(":", x265Params)}\"");
+            }
+            else if (outputIsHlg)
+            {
+                sb.Append(" -x265-params \"repeat-headers=1:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc\"");
             }
         }
 
         if (profile == "main10") sb.Append(" -profile:v main10");
         if (level is "5.1" or "5.2") sb.Append($" -level:v {level}");
-        if (isHdr) sb.Append(" -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc");
+        if (outputIsHdr10) sb.Append(" -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc");
+        else if (outputIsHlg) sb.Append(" -color_primaries bt2020 -color_trc arib-std-b67 -colorspace bt2020nc");
         if (!string.IsNullOrEmpty(vf)) sb.Append($" {vf}");
         if (!string.IsNullOrEmpty(advanced)) sb.Append($" {advanced}");
 
@@ -1452,7 +1475,8 @@ public partial class MainWindow : Window
         bool? CopySubs = null,
         bool? CopyChapters = null,
         string? AdvancedOptions = null,
-        string? OutputSuffix = null);
+        string? OutputSuffix = null,
+        bool? ConvertHlgToHdr10 = null);
 
     private void SaveSettings()
     {
@@ -1470,7 +1494,8 @@ public partial class MainWindow : Window
                 ChkCopySubs.IsChecked == true,
                 ChkCopyChapters.IsChecked == true,
                 TxtAdvancedOptions.Text,
-                TxtOutputSuffix?.Text ?? "");
+                TxtOutputSuffix?.Text ?? "",
+                ChkConvertHlgToHdr10?.IsChecked == true);
             File.WriteAllText(SettingsFilePath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch { }
@@ -1494,6 +1519,7 @@ public partial class MainWindow : Window
             if (s.CopyChapters.HasValue) ChkCopyChapters.IsChecked = s.CopyChapters.Value;
             if (s.AdvancedOptions != null) TxtAdvancedOptions.Text = s.AdvancedOptions;
             if (s.OutputSuffix != null && TxtOutputSuffix != null) TxtOutputSuffix.Text = s.OutputSuffix;
+            if (s.ConvertHlgToHdr10.HasValue && ChkConvertHlgToHdr10 != null) ChkConvertHlgToHdr10.IsChecked = s.ConvertHlgToHdr10.Value;
         }
         catch { }
     }
@@ -1723,7 +1749,10 @@ public partial class MainWindow : Window
             var meta = await ProbeVideoMetadataAsync(input, ct);
             bool doDv = meta.HasDolbyVision && dvAction != "skip";
             bool doHdr10Plus = meta.HasHdr10Plus && hdr10PlusAction != "skip";
-            AppendLog($"Detected: DV={meta.HasDolbyVision} (Action={dvAction}), HDR10+={meta.HasHdr10Plus} (Action={hdr10PlusAction}), FPS={meta.FrameRate}");
+            bool convertHlgToHdr10 = meta.IsHlg && ChkConvertHlgToHdr10?.IsChecked == true;
+            AppendLog($"Detected: DV={meta.HasDolbyVision} (Action={dvAction}), HDR10+={meta.HasHdr10Plus} (Action={hdr10PlusAction}), HLG={meta.IsHlg} (ConvertToHDR10={convertHlgToHdr10}), FPS={meta.FrameRate}");
+            if (convertHlgToHdr10)
+                AppendLog("HLG source detected — converting HLG -> HDR10 (PQ 1000-nit) via zscale...");
             if ((doDv || doHdr10Plus) && !IsToolAvailable("mkvmerge.exe"))
             {
                 await InstallMkvToolNixAsync();

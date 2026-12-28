@@ -220,6 +220,7 @@
                             <WrapPanel Margin="0,0,0,10">
                                 <CheckBox x:Name="ChkCopySubs" Content="Copy Subtitles" IsChecked="True" Foreground="#E6EAF2" Margin="0,0,16,6" Checked="AnyControl_Changed" Unchecked="AnyControl_Changed"/>
                                 <CheckBox x:Name="ChkCopyChapters" Content="Copy Chapters" IsChecked="True" Foreground="#E6EAF2" Margin="0,0,16,6" Checked="AnyControl_Changed" Unchecked="AnyControl_Changed"/>
+                                <CheckBox x:Name="ChkConvertHlgToHdr10" Content="Convert HLG -&gt; HDR10" IsChecked="False" Foreground="#E6EAF2" Margin="0,0,16,6" Checked="AnyControl_Changed" Unchecked="AnyControl_Changed" ToolTip="Converts HLG (arib-std-b67) sources to HDR10 (PQ / smpte2084, 1000-nit) using zscale"/>
                             </WrapPanel>
 
                             <TextBlock Text="Advanced Encoder Options" Foreground="#9AA6BD" Margin="0,0,0,4"/>
